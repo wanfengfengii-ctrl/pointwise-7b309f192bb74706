@@ -1,0 +1,8 @@
+{
+  "wall": {"wall_id": "demo-wall", "rows": ["LSR"], "seam": [2, 2]},
+  "correction": [
+    {"row": 1, "col": 2, "value": "T"},
+    {"row": 1, "col": 3, "value": "U"}
+  ],
+  "samples": {"started": "demo-A", "empty": "demo-B"}
+}
