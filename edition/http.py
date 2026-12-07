@@ -4,6 +4,7 @@ from art.catalog import get_wall
 from art.registration import register_wall
 from edition.handoff import fence_from_delivery, read_delivery_basis, reserve_delivery_basis
 from edition.history import get_edition
+from edition.layout import release_layout
 from edition.release import release_edition
 from edition.store import connect_edition_store, initialize_edition_store
 from proof.drafts import get_draft, submit_draft
@@ -27,11 +28,16 @@ class EditionHandler(JsonHandler):
                 edition = release_edition(path, body.get('wall_id'), body.get('proof_id'),
                                           body.get('request_id'), self._fence)
                 return 200, edition.to_payload()
+            if parts == ('layout-releases',):
+                edition = release_layout(path, body.get('wall_id'), body.get('base_id'),
+                                         body.get('column'), body.get('request_id'), self._fence)
+                return 200, edition.to_payload()
             if parts == ('handoff', 'permits'):
                 wall_id = identifier(body.get('wall_id'), 'wall_id')
                 sample_id = identifier(body.get('sample_id'), 'sample_id')
                 permit = reserve_delivery_basis(path, wall_id, sample_id, body.get('side'),
-                                                body.get('needs_seam'), self._fence)
+                                                body.get('needs_seam'), self._fence,
+                                                body.get('frozen_columns', ()))
                 return 200, permit.to_payload()
         else:
             match parts:

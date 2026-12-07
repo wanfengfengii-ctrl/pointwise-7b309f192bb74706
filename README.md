@@ -31,6 +31,7 @@ POST 请求体为 JSON 对象。普通成功返回 HTTP 200。下面的示例使
 | 8765 | `POST /proofs` | `{"wall_id":"river","base_id":"base:river","edits":[{"row":1,"col":2,"value":"T"}]}`，返回校样号和分区差异 |
 | 8765 | `GET /proofs/{proof_id}` | 读取固定的编辑和预览 |
 | 8765 | `POST /editions` | `{"wall_id":"river","proof_id":1,"request_id":"publish-0"}`，返回正式稿和分区出处 |
+| 8765 | `POST /layout-releases` | `{"wall_id":"river","base_id":"river:E2","column":3,"request_id":"shift-0"}`，单列接缝墙正式换缝，返回带 `geometry` 与 `column_sources` 的新版 |
 | 8765 | `GET /editions/{wall_id}` | 读取当前正式版 |
 | 8765 | `GET /editions/{wall_id}/{edition_id}` | 读取指定历史正式版 |
 | 8766 | `POST /samples` | `{"wall_id":"river","sample_id":"A"}`，返回当前可领侧 |

@@ -13,6 +13,7 @@ class PublishedSnapshot:
     grid: Grid
     geometry: WallGeometry
     sources: dict[str, str]
+    column_sources: dict[str, str] | None = None
 
     @classmethod
     def from_payload(cls, data):
@@ -23,7 +24,14 @@ class PublishedSnapshot:
             raise ValueError('edition grid does not match its wall geometry')
         if not isinstance(sources, dict) or set(sources) != set(geometry.regions):
             raise ValueError('edition sources do not match its regions')
-        return cls(data['wall_id'], data['edition_id'], grid, geometry, sources)
+        column_sources = data.get('column_sources')
+        if column_sources is not None:
+            if not isinstance(column_sources, dict) or len(column_sources) != geometry.width:
+                raise ValueError('edition column sources do not match its columns')
+            expected = {str(column) for column in range(1, geometry.width + 1)}
+            if set(column_sources) != expected:
+                raise ValueError('edition column sources do not match its columns')
+        return cls(data['wall_id'], data['edition_id'], grid, geometry, sources, column_sources)
 
 
 @dataclass(frozen=True)
@@ -63,9 +71,10 @@ def get_published_snapshot(edition_url, wall_id):
     return _snapshot(data, wall_id)
 
 
-def acquire_published_basis(edition_url, wall_id, sample_id, side, needs_seam):
+def acquire_published_basis(edition_url, wall_id, sample_id, side, needs_seam, frozen_columns=()):
     data = _edition_reply(edition_url, '/handoff/permits', wall_id, {
-        'wall_id': wall_id, 'sample_id': sample_id, 'side': side, 'needs_seam': needs_seam,
+        'wall_id': wall_id, 'sample_id': sample_id, 'side': side,
+        'needs_seam': needs_seam, 'frozen_columns': list(frozen_columns),
     })
     permit_id = data.get('permit_id')
     if type(permit_id) is not int or permit_id < 1 or 'basis' not in data:

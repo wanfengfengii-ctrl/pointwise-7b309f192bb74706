@@ -3,7 +3,7 @@ from delivery.edition_client import acquire_published_basis
 from delivery.orders import get_sample
 from delivery.receipts import (TakeReceipt, bind_take_request, find_side_request, find_take_request,
                                list_delivered_sides, permit_outcome, record_permit_use, save_take_receipt)
-from delivery.render import preserve_delivered_seam, render_side
+from delivery.render import preserve_delivered_seam, preserve_delivered_seam_columns, render_side
 from delivery.store import delivery_transaction
 from wire import Problem, identifier
 
@@ -26,6 +26,10 @@ def _prepare_take(path, sample_id, side, request_id):
         return order, original
 
 
+def _frozen_columns(first_panel):
+    return list(range(first_panel.geometry.seam_start, first_panel.geometry.seam_end + 1))
+
+
 def _complete_take(path, request, grant):
     with delivery_transaction(path) as db:
         original = find_take_request(db, request.request_id)
@@ -36,10 +40,18 @@ def _complete_take(path, request, grant):
 
         snapshot = grant.snapshot
         grid, sources = snapshot.grid, snapshot.sources
+        column_sources = snapshot.column_sources
         prior = list_delivered_sides(db, request.sample_id)
+        geometry = snapshot.geometry
         if prior:
-            grid, sources = preserve_delivered_seam(grid, sources, prior[0].panel)
-        panel = render_side(snapshot.wall_id, request.side, snapshot.geometry, grid, sources)
+            first_panel = prior[0].panel
+            if column_sources is not None:
+                grid, column_sources = preserve_delivered_seam_columns(
+                    grid, column_sources, first_panel)
+            else:
+                grid, sources = preserve_delivered_seam(grid, sources, first_panel)
+            geometry = first_panel.geometry
+        panel = render_side(snapshot.wall_id, request.side, geometry, grid, sources, column_sources)
         result = TakeReceipt(request.request_id, request.sample_id, request.side, panel)
         save_take_receipt(db, result)
         record_permit_use(db, grant.permit_id, result.request_id)
@@ -55,9 +67,15 @@ def take_side(path, edition_url, sample_id, side, request_id, *, before_take=Non
         order, request = _prepare_take(path, sample_id, side, request_id)
         if request.panel is not None:
             return request
+        frozen_columns = ()
+        with delivery_transaction(path) as db:
+            prior = list_delivered_sides(db, sample_id)
+            if prior:
+                frozen_columns = _frozen_columns(prior[0].panel)
         try:
             grant = acquire_published_basis(edition_url, order.wall_id, sample_id, side,
-                                            needs_seam=len(order.available) == len(SIDES))
+                                            needs_seam=len(order.available) == len(SIDES),
+                                            frozen_columns=frozen_columns)
         except Problem as error:
             if error.status == 202:
                 # A concurrent rethrow of the same request may already have fixed its receipt.
